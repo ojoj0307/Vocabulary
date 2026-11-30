@@ -15656,7 +15656,7 @@
         "cn_to_en_stage": 3,
         "en_to_cn_stage": 4,
         "cn_to_en_next_review": "2026-12-12",
-        "en_to_cn_next_review": null,
+        "en_to_cn_next_review": "2026-11-30",
         "cn_to_en_last_review": "2026-11-14",
         "en_to_cn_last_review": "2026-11-30",
         "cn_to_en_weight": 3,
