@@ -1524,7 +1524,7 @@ def pronunciation_button(text, key):
 
 
 def pronunciation_shortcuts(previous_word="", current_word="", current_enabled=False):
-    """在答题页面注册 1/2 发音快捷键；允许答案输入框保持焦点。"""
+    """Register keyboard-only pronunciation shortcuts across accessible Streamlit frames."""
     previous_encoded = base64.b64encode(
         str(previous_word or "").encode("utf-8")
     ).decode("ascii")
@@ -1535,43 +1535,82 @@ def pronunciation_shortcuts(previous_word="", current_word="", current_enabled=F
     html_code = f"""
     <script>
     (() => {{
-        const host = window.parent;
+        const componentWindow = window;
+        let topWindow;
+        try {{
+            topWindow = componentWindow.top;
+            // Accessing the top document verifies that it is same-origin.
+            void topWindow.document;
+        }} catch (error) {{
+            topWindow = componentWindow.parent;
+        }}
+
         const decodeWord = (value) => decodeURIComponent(escape(atob(value)));
-        host.__vocabPronunciationData = {{
+        topWindow.__vocabPronunciationData = {{
             previous: decodeWord("{previous_encoded}"),
             current: decodeWord("{current_encoded}"),
             currentEnabled: {str(bool(current_enabled)).lower()}
         }};
 
-        if (!host.__vocabPronunciationKeyHandler) {{
-            const speak = (text) => {{
-                if (!text || !host.speechSynthesis) return;
-                host.speechSynthesis.cancel();
-                const utterance = new host.SpeechSynthesisUtterance(text);
-                utterance.lang = "en-GB";
-                utterance.rate = 0.85;
-                host.speechSynthesis.speak(utterance);
-            }};
-
-            host.__vocabPronunciationKeyHandler = (event) => {{
-                if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-                const data = host.__vocabPronunciationData || {{}};
-
-                if (event.key === "1" && data.previous) {{
-                    event.preventDefault();
-                    speak(data.previous);
-                }} else if (event.key === "2" && data.currentEnabled && data.current) {{
-                    event.preventDefault();
-                    speak(data.current);
-                }}
-            }};
-
-            host.document.addEventListener(
-                "keydown",
-                host.__vocabPronunciationKeyHandler,
-                true
-            );
+        if (!topWindow.__vocabPronunciationDocuments) {{
+            topWindow.__vocabPronunciationDocuments = new WeakSet();
         }}
+
+        const speak = (text) => {{
+            if (!text || !topWindow.speechSynthesis) return;
+            topWindow.speechSynthesis.cancel();
+            const utterance = new topWindow.SpeechSynthesisUtterance(text);
+            utterance.lang = "en-GB";
+            utterance.rate = 0.85;
+            topWindow.speechSynthesis.speak(utterance);
+        }};
+
+        const attachToDocument = (doc) => {{
+            if (!doc || topWindow.__vocabPronunciationDocuments.has(doc)) return;
+            topWindow.__vocabPronunciationDocuments.add(doc);
+
+            doc.addEventListener("keydown", (event) => {{
+                if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+
+                const key = event.key;
+                const code = event.code;
+                const isOne = key === "1" || code === "Digit1" || code === "Numpad1";
+                const isTwo = key === "2" || code === "Digit2" || code === "Numpad2";
+                if (!isOne && !isTwo) return;
+
+                const data = topWindow.__vocabPronunciationData || {{}};
+                const targetWord = isOne
+                    ? data.previous
+                    : (data.currentEnabled ? data.current : "");
+
+                if (!targetWord) return;
+
+                // Prevent the digit from entering Streamlit's answer input.
+                event.preventDefault();
+                event.stopPropagation();
+                if (typeof event.stopImmediatePropagation === "function") {{
+                    event.stopImmediatePropagation();
+                }}
+                speak(targetWord);
+            }}, true);
+        }};
+
+        const attachToWindow = (win) => {{
+            try {{
+                attachToDocument(win.document);
+                for (let i = 0; i < win.frames.length; i++) {{
+                    attachToWindow(win.frames[i]);
+                }}
+            }} catch (error) {{
+                // Ignore cross-origin frames; same-origin Streamlit frames are covered.
+            }}
+        }};
+
+        attachToWindow(topWindow);
+        attachToWindow(componentWindow);
+        try {{
+            attachToWindow(componentWindow.parent);
+        }} catch (error) {{}}
     }})();
     </script>
     """
@@ -1580,7 +1619,6 @@ def pronunciation_shortcuts(previous_word="", current_word="", current_enabled=F
         height=0,
         scrolling=False
     )
-
 
 # ============================================================
 # Session State
