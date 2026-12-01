@@ -1524,7 +1524,7 @@ def pronunciation_button(text, key):
 
 
 def pronunciation_shortcuts(previous_word="", current_word="", current_enabled=False):
-    """Register keyboard-only pronunciation shortcuts across accessible Streamlit frames."""
+    """Keyboard-only pronunciation shortcuts for the top-row number keys."""
     previous_encoded = base64.b64encode(
         str(previous_word or "").encode("utf-8")
     ).decode("ascii")
@@ -1535,88 +1535,76 @@ def pronunciation_shortcuts(previous_word="", current_word="", current_enabled=F
     html_code = f"""
     <script>
     (() => {{
-        const componentWindow = window;
-        let topWindow;
+        let appWindow;
+        let appDocument;
+
+        // components.html runs in an iframe; the answer input is in its parent app.
         try {{
-            topWindow = componentWindow.top;
-            // Accessing the top document verifies that it is same-origin.
-            void topWindow.document;
+            appWindow = window.parent;
+            appDocument = appWindow.document;
+            if (!appDocument || !appDocument.body) return;
         }} catch (error) {{
-            topWindow = componentWindow.parent;
+            console.error("Vocabulary shortcut: cannot access the Streamlit app document.", error);
+            return;
         }}
 
-        const decodeWord = (value) => decodeURIComponent(escape(atob(value)));
-        topWindow.__vocabPronunciationData = {{
+        const decodeWord = (value) => {{
+            try {{
+                return decodeURIComponent(escape(atob(value)));
+            }} catch (error) {{
+                return "";
+            }}
+        }};
+
+        // Refresh the current question data on every Streamlit rerun.
+        appWindow.__vocabPronunciationData = {{
             previous: decodeWord("{previous_encoded}"),
             current: decodeWord("{current_encoded}"),
             currentEnabled: {str(bool(current_enabled)).lower()}
         }};
 
-        if (!topWindow.__vocabPronunciationDocuments) {{
-            topWindow.__vocabPronunciationDocuments = new WeakSet();
-        }}
+        // Install only one global listener. It reads the latest question data above.
+        if (!appWindow.__vocabPronunciationHandlerInstalled) {{
+            appWindow.__vocabPronunciationHandlerInstalled = true;
 
-        const speak = (text) => {{
-            if (!text || !topWindow.speechSynthesis) return;
-            topWindow.speechSynthesis.cancel();
-            const utterance = new topWindow.SpeechSynthesisUtterance(text);
-            utterance.lang = "en-GB";
-            utterance.rate = 0.85;
-            topWindow.speechSynthesis.speak(utterance);
-        }};
-
-        const attachToDocument = (doc) => {{
-            if (!doc || topWindow.__vocabPronunciationDocuments.has(doc)) return;
-            topWindow.__vocabPronunciationDocuments.add(doc);
-
-            doc.addEventListener("keydown", (event) => {{
+            appDocument.addEventListener("keydown", (event) => {{
                 if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
 
-                const key = event.key;
-                const code = event.code;
-                const isOne = key === "1" || code === "Digit1" || code === "Numpad1";
-                const isTwo = key === "2" || code === "Digit2" || code === "Numpad2";
+                // Digit1 / Digit2 are the number-row keys above the letters.
+                // Numpad1 / Numpad2 are intentionally not used here.
+                const isOne = event.code === "Digit1";
+                const isTwo = event.code === "Digit2";
                 if (!isOne && !isTwo) return;
 
-                const data = topWindow.__vocabPronunciationData || {{}};
-                const targetWord = isOne
+                const data = appWindow.__vocabPronunciationData || {{}};
+                const word = isOne
                     ? data.previous
                     : (data.currentEnabled ? data.current : "");
 
-                if (!targetWord) return;
+                if (!word) return;
 
-                // Prevent the digit from entering Streamlit's answer input.
+                // Stop the digit from being inserted into the focused answer field.
                 event.preventDefault();
                 event.stopPropagation();
-                if (typeof event.stopImmediatePropagation === "function") {{
-                    event.stopImmediatePropagation();
-                }}
-                speak(targetWord);
+                event.stopImmediatePropagation();
+
+                if (!appWindow.speechSynthesis || !appWindow.SpeechSynthesisUtterance) return;
+
+                appWindow.speechSynthesis.cancel();
+                const utterance = new appWindow.SpeechSynthesisUtterance(word);
+                utterance.lang = "en-GB";
+                utterance.rate = 0.85;
+                appWindow.speechSynthesis.speak(utterance);
             }}, true);
-        }};
-
-        const attachToWindow = (win) => {{
-            try {{
-                attachToDocument(win.document);
-                for (let i = 0; i < win.frames.length; i++) {{
-                    attachToWindow(win.frames[i]);
-                }}
-            }} catch (error) {{
-                // Ignore cross-origin frames; same-origin Streamlit frames are covered.
-            }}
-        }};
-
-        attachToWindow(topWindow);
-        attachToWindow(componentWindow);
-        try {{
-            attachToWindow(componentWindow.parent);
-        }} catch (error) {{}}
+        }}
     }})();
     </script>
     """
+
+    # Keep the component mounted; its script attaches the listener to the parent app.
     st.components.v1.html(
         html_code,
-        height=0,
+        height=1,
         scrolling=False
     )
 
