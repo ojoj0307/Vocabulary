@@ -5,7 +5,6 @@ import base64
 import html
 import requests
 import pandas as pd
-from pathlib import Path
 
 from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
@@ -21,34 +20,6 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
-
-
-# ============================================================
-# 键盘发音输入组件（输入框与快捷键在同一 iframe 内）
-# ============================================================
-
-keyboard_answer_component = st.components.v1.declare_component(
-    "vocab_keyboard_answer",
-    path=str(Path(__file__).parent / "vocab_keyboard_component")
-)
-
-
-def keyboard_answer_input(
-    previous_word="",
-    current_word="",
-    current_enabled=False,
-    reset_token=0,
-    key="vocab_answer"
-):
-    result = keyboard_answer_component(
-        previous_word=previous_word or "",
-        current_word=current_word or "",
-        current_enabled=bool(current_enabled),
-        reset_token=str(reset_token),
-        placeholder="输入答案后按 Enter",
-        key=key
-    )
-    return result if isinstance(result, dict) else {}
 
 
 # ============================================================
@@ -1552,7 +1523,6 @@ def pronunciation_button(text, key):
     )
 
 
-
 # ============================================================
 # Session State
 # ============================================================
@@ -1562,13 +1532,6 @@ if "current_word_index" not in st.session_state:
 
 if "question_type" not in st.session_state:
     st.session_state.question_type = "中译英"
-
-if "learning_answer_round" not in st.session_state:
-    st.session_state.learning_answer_round = 0
-
-if "practice_answer_round" not in st.session_state:
-    st.session_state.practice_answer_round = 0
-
 
 if "last_word_index" not in st.session_state:
     st.session_state.last_word_index = None
@@ -2083,14 +2046,6 @@ if page == "🎓 学习模式":
 
                     st.markdown("### 下一题")
 
-                    learning_previous_index = st.session_state.learning_last_word_index
-                    learning_previous_english = (
-                        new_words[learning_previous_index].get("english", "")
-                        if learning_previous_index is not None
-                        and 0 <= learning_previous_index < len(new_words)
-                        else ""
-                    )
-
                     if learning_question_type == "中译英":
 
                         note_display = f"<br/><small style='opacity:0.8; font-size:16px;'>📝 备注：{html.escape(learning_word.get('cn_note', ''))}</small>" if learning_word.get('cn_note') else ""
@@ -2141,19 +2096,24 @@ if page == "🎓 学习模式":
                         )
 
 
-                    learning_result = keyboard_answer_input(
-                        previous_word=learning_previous_english,
-                        current_word=learning_word.get("english", ""),
-                        current_enabled=(learning_question_type == "英译中"),
-                        reset_token=st.session_state.learning_answer_round,
-                        key=(
-                            f"learning_answer_{learning_current_index}_"
-                            f"{learning_question_type}_"
-                            f"{st.session_state.learning_answer_round}"
+                    with st.form(
+                        key="learning_answer_form",
+                        clear_on_submit=True
+                    ):
+
+                        learning_answer = st.text_input(
+                            "答案",
+                            label_visibility="collapsed",
+                            placeholder="输入答案后按 Enter",
+                            autocomplete="off"
                         )
-                    )
-                    learning_answer = str(learning_result.get("answer", ""))
-                    learning_submitted = bool(learning_result.get("submitted", False))
+
+                        learning_submitted = (
+                            st.form_submit_button(
+                                "提交",
+                                use_container_width=True
+                            )
+                        )
 
 
                     if learning_submitted:
@@ -2170,7 +2130,6 @@ if page == "🎓 学习模式":
 
                             st.stop()
 
-                        st.session_state.learning_answer_round += 1
 
                         # =========================================
                         # 判断答案
@@ -2876,14 +2835,6 @@ elif page == "🎯 练习模式":
 
             st.markdown("### 下一题")
 
-            previous_index = st.session_state.last_word_index
-            previous_english = (
-                words[previous_index].get("english", "")
-                if previous_index is not None
-                and 0 <= previous_index < len(words)
-                else ""
-            )
-
             if question_type == "中译英":
 
                 note_display = f"<br/><small style='opacity:0.8; font-size:16px;'>📝 备注：{html.escape(word.get('cn_note', ''))}</small>" if word.get('cn_note') else ""
@@ -2926,19 +2877,22 @@ elif page == "🎯 练习模式":
                 )
 
 
-            answer_result = keyboard_answer_input(
-                previous_word=previous_english,
-                current_word=word.get("english", ""),
-                current_enabled=(question_type == "英译中"),
-                reset_token=st.session_state.practice_answer_round,
-                key=(
-                    f"practice_answer_{current_index}_"
-                    f"{question_type}_"
-                    f"{st.session_state.practice_answer_round}"
+            with st.form(
+                key="answer_form",
+                clear_on_submit=True
+            ):
+
+                answer = st.text_input(
+                    "答案",
+                    label_visibility="collapsed",
+                    placeholder="输入答案后按 Enter",
+                    autocomplete="off"
                 )
-            )
-            answer = str(answer_result.get("answer", ""))
-            submitted = bool(answer_result.get("submitted", False))
+
+                submitted = st.form_submit_button(
+                    "提交",
+                    use_container_width=True
+                )
 
 
             if submitted:
@@ -2953,7 +2907,6 @@ elif page == "🎯 练习模式":
 
                     st.stop()
 
-                st.session_state.practice_answer_round += 1
 
                 if question_type == "中译英":
 
