@@ -5,6 +5,7 @@ import base64
 import html
 import requests
 import pandas as pd
+from pathlib import Path
 
 from datetime import datetime, date, timedelta
 from zoneinfo import ZoneInfo
@@ -20,6 +21,34 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+
+# ============================================================
+# 键盘发音输入组件（输入框与快捷键在同一 iframe 内）
+# ============================================================
+
+keyboard_answer_component = st.components.v1.declare_component(
+    "vocab_keyboard_answer",
+    path=str(Path(__file__).parent / "vocab_keyboard_component")
+)
+
+
+def keyboard_answer_input(
+    previous_word="",
+    current_word="",
+    current_enabled=False,
+    reset_token=0,
+    key="vocab_answer"
+):
+    result = keyboard_answer_component(
+        previous_word=previous_word or "",
+        current_word=current_word or "",
+        current_enabled=bool(current_enabled),
+        reset_token=str(reset_token),
+        placeholder="输入答案后按 Enter",
+        key=key
+    )
+    return result if isinstance(result, dict) else {}
 
 
 # ============================================================
@@ -1523,90 +1552,6 @@ def pronunciation_button(text, key):
     )
 
 
-def pronunciation_shortcuts(previous_word="", current_word="", current_enabled=False):
-    """Keyboard-only pronunciation shortcuts for the top-row number keys."""
-    previous_encoded = base64.b64encode(
-        str(previous_word or "").encode("utf-8")
-    ).decode("ascii")
-    current_encoded = base64.b64encode(
-        str(current_word or "").encode("utf-8")
-    ).decode("ascii")
-
-    html_code = f"""
-    <script>
-    (() => {{
-        let appWindow;
-        let appDocument;
-
-        // components.html runs in an iframe; the answer input is in its parent app.
-        try {{
-            appWindow = window.parent;
-            appDocument = appWindow.document;
-            if (!appDocument || !appDocument.body) return;
-        }} catch (error) {{
-            console.error("Vocabulary shortcut: cannot access the Streamlit app document.", error);
-            return;
-        }}
-
-        const decodeWord = (value) => {{
-            try {{
-                return decodeURIComponent(escape(atob(value)));
-            }} catch (error) {{
-                return "";
-            }}
-        }};
-
-        // Refresh the current question data on every Streamlit rerun.
-        appWindow.__vocabPronunciationData = {{
-            previous: decodeWord("{previous_encoded}"),
-            current: decodeWord("{current_encoded}"),
-            currentEnabled: {str(bool(current_enabled)).lower()}
-        }};
-
-        // Install only one global listener. It reads the latest question data above.
-        if (!appWindow.__vocabPronunciationHandlerInstalled) {{
-            appWindow.__vocabPronunciationHandlerInstalled = true;
-
-            appDocument.addEventListener("keydown", (event) => {{
-                if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
-
-                // Digit1 / Digit2 are the number-row keys above the letters.
-                // Numpad1 / Numpad2 are intentionally not used here.
-                const isOne = event.code === "Digit1";
-                const isTwo = event.code === "Digit2";
-                if (!isOne && !isTwo) return;
-
-                const data = appWindow.__vocabPronunciationData || {{}};
-                const word = isOne
-                    ? data.previous
-                    : (data.currentEnabled ? data.current : "");
-
-                if (!word) return;
-
-                // Stop the digit from being inserted into the focused answer field.
-                event.preventDefault();
-                event.stopPropagation();
-                event.stopImmediatePropagation();
-
-                if (!appWindow.speechSynthesis || !appWindow.SpeechSynthesisUtterance) return;
-
-                appWindow.speechSynthesis.cancel();
-                const utterance = new appWindow.SpeechSynthesisUtterance(word);
-                utterance.lang = "en-GB";
-                utterance.rate = 0.85;
-                appWindow.speechSynthesis.speak(utterance);
-            }}, true);
-        }}
-    }})();
-    </script>
-    """
-
-    # Keep the component mounted; its script attaches the listener to the parent app.
-    st.components.v1.html(
-        html_code,
-        height=1,
-        scrolling=False
-    )
 
 # ============================================================
 # Session State
@@ -1617,6 +1562,13 @@ if "current_word_index" not in st.session_state:
 
 if "question_type" not in st.session_state:
     st.session_state.question_type = "中译英"
+
+if "learning_answer_round" not in st.session_state:
+    st.session_state.learning_answer_round = 0
+
+if "practice_answer_round" not in st.session_state:
+    st.session_state.practice_answer_round = 0
+
 
 if "last_word_index" not in st.session_state:
     st.session_state.last_word_index = None
@@ -2138,12 +2090,6 @@ if page == "🎓 学习模式":
                         and 0 <= learning_previous_index < len(new_words)
                         else ""
                     )
-                    pronunciation_shortcuts(
-                        previous_word=learning_previous_english,
-                        current_word=learning_word.get("english", ""),
-                        current_enabled=(learning_question_type == "英译中")
-                    )
-                    st.caption("快捷键：1 上一个单词发音；2 当前单词发音（仅英译中）")
 
                     if learning_question_type == "中译英":
 
@@ -2195,24 +2141,19 @@ if page == "🎓 学习模式":
                         )
 
 
-                    with st.form(
-                        key="learning_answer_form",
-                        clear_on_submit=True
-                    ):
-
-                        learning_answer = st.text_input(
-                            "答案",
-                            label_visibility="collapsed",
-                            placeholder="输入答案后按 Enter",
-                            autocomplete="off"
+                    learning_result = keyboard_answer_input(
+                        previous_word=learning_previous_english,
+                        current_word=learning_word.get("english", ""),
+                        current_enabled=(learning_question_type == "英译中"),
+                        reset_token=st.session_state.learning_answer_round,
+                        key=(
+                            f"learning_answer_{learning_current_index}_"
+                            f"{learning_question_type}_"
+                            f"{st.session_state.learning_answer_round}"
                         )
-
-                        learning_submitted = (
-                            st.form_submit_button(
-                                "提交",
-                                use_container_width=True
-                            )
-                        )
+                    )
+                    learning_answer = str(learning_result.get("answer", ""))
+                    learning_submitted = bool(learning_result.get("submitted", False))
 
 
                     if learning_submitted:
@@ -2229,6 +2170,7 @@ if page == "🎓 学习模式":
 
                             st.stop()
 
+                        st.session_state.learning_answer_round += 1
 
                         # =========================================
                         # 判断答案
@@ -2941,12 +2883,6 @@ elif page == "🎯 练习模式":
                 and 0 <= previous_index < len(words)
                 else ""
             )
-            pronunciation_shortcuts(
-                previous_word=previous_english,
-                current_word=word.get("english", ""),
-                current_enabled=(question_type == "英译中")
-            )
-            st.caption("快捷键：1 上一个单词发音；2 当前单词发音（仅英译中）")
 
             if question_type == "中译英":
 
@@ -2990,22 +2926,19 @@ elif page == "🎯 练习模式":
                 )
 
 
-            with st.form(
-                key="answer_form",
-                clear_on_submit=True
-            ):
-
-                answer = st.text_input(
-                    "答案",
-                    label_visibility="collapsed",
-                    placeholder="输入答案后按 Enter",
-                    autocomplete="off"
+            answer_result = keyboard_answer_input(
+                previous_word=previous_english,
+                current_word=word.get("english", ""),
+                current_enabled=(question_type == "英译中"),
+                reset_token=st.session_state.practice_answer_round,
+                key=(
+                    f"practice_answer_{current_index}_"
+                    f"{question_type}_"
+                    f"{st.session_state.practice_answer_round}"
                 )
-
-                submitted = st.form_submit_button(
-                    "提交",
-                    use_container_width=True
-                )
+            )
+            answer = str(answer_result.get("answer", ""))
+            submitted = bool(answer_result.get("submitted", False))
 
 
             if submitted:
@@ -3020,6 +2953,7 @@ elif page == "🎯 练习模式":
 
                     st.stop()
 
+                st.session_state.practice_answer_round += 1
 
                 if question_type == "中译英":
 
