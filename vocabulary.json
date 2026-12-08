@@ -7914,9 +7914,9 @@
         "en_to_cn_weight": 3,
         "cn_to_en_correct": 4,
         "cn_to_en_wrong": 1,
-        "en_to_cn_correct": 3,
+        "en_to_cn_correct": 4,
         "en_to_cn_wrong": 0,
-        "correct": 7,
+        "correct": 8,
         "wrong": 1,
         "cn_to_en_not_seen": 197,
         "en_to_cn_not_seen": 213,
@@ -7931,9 +7931,9 @@
         "cn_to_en_stage": 3,
         "cn_to_en_next_review": "2026-12-08",
         "cn_to_en_last_review": "2026-11-09",
-        "en_to_cn_stage": 3,
-        "en_to_cn_next_review": "2026-12-08",
-        "en_to_cn_last_review": "2026-11-09"
+        "en_to_cn_stage": 4,
+        "en_to_cn_next_review": "2027-01-05",
+        "en_to_cn_last_review": "2026-12-08"
     },
     {
         "english": "satisfied",
