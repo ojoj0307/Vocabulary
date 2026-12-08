@@ -2421,11 +2421,11 @@
         "english": "stressed",
         "chinese": "有压力的",
         "category": "adjective",
-        "correct": 11,
+        "correct": 12,
         "wrong": 0,
         "cn_to_en_correct": 5,
         "cn_to_en_wrong": 0,
-        "en_to_cn_correct": 6,
+        "en_to_cn_correct": 7,
         "en_to_cn_wrong": 0,
         "cn_note": "",
         "en_note": "",
@@ -2444,9 +2444,9 @@
         "cn_to_en_stage": 4,
         "cn_to_en_next_review": "2027-01-03",
         "cn_to_en_last_review": "2026-12-05",
-        "en_to_cn_stage": 3,
-        "en_to_cn_next_review": "2026-12-08",
-        "en_to_cn_last_review": "2026-11-09"
+        "en_to_cn_stage": 4,
+        "en_to_cn_next_review": "2027-01-05",
+        "en_to_cn_last_review": "2026-12-08"
     },
     {
         "english": "scared",
