@@ -4594,9 +4594,9 @@
         "cn_to_en_correct": 2,
         "cn_to_en_wrong": 1,
         "en_to_cn_correct": 2,
-        "en_to_cn_wrong": 0,
+        "en_to_cn_wrong": 1,
         "correct": 4,
-        "wrong": 1,
+        "wrong": 2,
         "cn_note": "",
         "en_note": "",
         "cn_to_en_weight": 4,
@@ -4615,8 +4615,8 @@
         "cn_to_en_next_review": "2026-12-08",
         "cn_to_en_last_review": "2026-12-04",
         "en_to_cn_stage": 1,
-        "en_to_cn_next_review": "2026-12-08",
-        "en_to_cn_last_review": "2026-12-04"
+        "en_to_cn_next_review": "2026-12-10",
+        "en_to_cn_last_review": "2026-12-08"
     },
     {
         "english": "diamond",
