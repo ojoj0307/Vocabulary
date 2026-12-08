@@ -7946,9 +7946,9 @@
         "cn_to_en_correct": 4,
         "cn_to_en_wrong": 2,
         "en_to_cn_correct": 4,
-        "en_to_cn_wrong": 0,
+        "en_to_cn_wrong": 1,
         "correct": 8,
-        "wrong": 2,
+        "wrong": 3,
         "cn_to_en_not_seen": 250,
         "en_to_cn_not_seen": 185,
         "cn_to_en_round_done": false,
@@ -7963,8 +7963,8 @@
         "cn_to_en_next_review": "2026-12-10",
         "cn_to_en_last_review": "2026-11-11",
         "en_to_cn_stage": 3,
-        "en_to_cn_next_review": "2026-12-08",
-        "en_to_cn_last_review": "2026-11-09"
+        "en_to_cn_next_review": "2026-12-10",
+        "en_to_cn_last_review": "2026-12-08"
     },
     {
         "english": "embarrassed",
