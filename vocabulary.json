@@ -12040,9 +12040,9 @@
         "cn_to_en_correct": 4,
         "cn_to_en_wrong": 1,
         "en_to_cn_correct": 0,
-        "en_to_cn_wrong": 0,
+        "en_to_cn_wrong": 1,
         "correct": 4,
-        "wrong": 1,
+        "wrong": 2,
         "cn_to_en_not_seen": 0,
         "en_to_cn_not_seen": 0,
         "cn_to_en_round_done": false,
@@ -12057,8 +12057,8 @@
         "cn_to_en_next_review": "2027-01-17",
         "cn_to_en_last_review": "2026-12-20",
         "en_to_cn_stage": 0,
-        "en_to_cn_next_review": "2026-11-20",
-        "en_to_cn_last_review": null
+        "en_to_cn_next_review": "2026-12-22",
+        "en_to_cn_last_review": "2026-12-20"
     },
     {
         "english": "persuade",
